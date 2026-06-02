@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOS1 NOC Console — Interview Scenario</title>
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#0f1115; --panel:#161a21; --panel2:#1d222b; --line:#2a313c;
+    --txt:#e6e9ee; --muted:#9aa4b2; --faint:#6b7280;
+    --accent:#3b82f6; --green:#22c55e; --red:#ef4444; --amber:#f59e0b;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;overflow:hidden}
+  .app{display:grid;grid-template-columns:228px 1fr;height:100vh}
+
+  /* sidebar */
+  .side{background:#0b0d11;border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .brand{padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+  .brand .t{font-weight:700;letter-spacing:.2px}
+  .brand .s{color:var(--muted);font-size:12px;margin-top:2px}
+  .clock{margin-top:10px;font-family:var(--mono);font-size:12px;color:var(--amber);display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 rgba(239,68,68,.5);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}70%{box-shadow:0 0 0 8px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+  .nav{padding:8px;flex:1;overflow:auto}
+  .navlbl{color:var(--faint);font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:12px 10px 6px}
+  .navitem{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--muted);cursor:pointer;user-select:none;font-size:13px}
+  .navitem:hover{background:#141821;color:var(--txt)}
+  .navitem.active{background:#1b2330;color:#fff}
+  .navitem .ic{width:18px;text-align:center;font-size:14px}
+  .navitem .badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;border-radius:10px;padding:1px 7px;font-weight:700}
+  .navfoot{padding:10px 14px;border-top:1px solid var(--line);color:var(--faint);font-size:11px}
+
+  /* main */
+  .main{position:relative;overflow:hidden;display:flex;flex-direction:column}
+  .topbar{height:42px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel)}
+  .topbar .crumb{color:var(--muted);font-size:12px}
+  .topbar .crumb b{color:var(--txt)}
+  .topbar .spacer{flex:1}
+  .pill{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+  .view{flex:1;overflow:auto}
+  .view.hide{display:none}
+
+  /* generic */
+  .pad{padding:20px 24px}
+  h2.vt{margin:0 0 2px;font-size:16px}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:16px}
+
+  /* ===== New Relic ===== */
+  .nr{background:#0c1d2b}
+  .nr .nrbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#0a1722;border-bottom:1px solid #143047}
+  .nr .nrlogo{font-weight:800;color:#00ac69;letter-spacing:.5px;font-size:13px}
+  .nr .chip{font-size:11px;color:#9fc4dd;border:1px solid #1d4a66;border-radius:6px;padding:3px 9px;background:#0c2334}
+  .nrgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px}
+  .tile{background:#0a1a27;border:1px solid #143047;border-radius:10px;padding:12px 14px}
+  .tile .k{color:#7fa6bf;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .tile .v{font-size:22px;font-weight:700;margin-top:6px}
+  .tile.alert{border-color:#7f1d1d;background:#1a0f12}
+  .tile.alert .v{color:#ff6b6b}
+  .tile .d{font-size:11px;margin-top:4px}
+  .up{color:#ff6b6b}.ok{color:#34d399}
+  .chartwrap{margin:4px 16px 16px;background:#0a1a27;border:1px solid #143047;border-radius:10px;padding:14px 16px}
+  .chartwrap .ct{font-size:13px;font-weight:600;margin-bottom:2px}
+  .chartwrap .cs{color:#7fa6bf;font-size:11px;margin-bottom:10px}
+  .svcrow{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid #102a3d;font-size:13px}
+  .svcrow:first-child{border-top:none}
+  .svcname{width:200px}
+  .sbar{flex:1;height:8px;background:#0f2a3d;border-radius:5px;overflow:hidden}
+  .sbar > i{display:block;height:100%;border-radius:5px}
+  .svcval{width:70px;text-align:right;font-family:var(--mono);font-size:12px}
+
+  /* ===== Logs ===== */
+  .logs{background:#0c1d2b}
+  .logfilters{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#0a1722;border-bottom:1px solid #143047;flex-wrap:wrap}
+  .logfilters input{background:#0c2334;border:1px solid #1d4a66;color:#dceaf2;border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:12px;min-width:360px}
+  .logcount{color:#ff6b6b;font-size:12px;font-weight:600}
+  .logtable{font-family:var(--mono);font-size:12px}
+  .logline{display:grid;grid-template-columns:78px 64px 1fr;gap:12px;padding:6px 16px;border-bottom:1px solid #0f2536}
+  .logline .ts{color:#7fa6bf}
+  .lvl{font-weight:700}
+  .lvl.ERROR{color:#ff6b6b}.lvl.INFO{color:#5fb0e6}.lvl.WARN{color:#f0b86e}
+  .logmsg .hl{color:#ffd166}
+
+  /* ===== Runbook (gdoc) ===== */
+  .rb{background:#525659;min-height:100%;padding:24px 0}
+  .doc{background:#fff;color:#202124;width:780px;margin:0 auto;border-radius:2px;box-shadow:0 1px 6px rgba(0,0,0,.4);padding:64px 84px}
+  .doc h1{font-size:24px;font-weight:400;margin:0 0 4px;color:#000}
+  .doc .meta{color:#5f6368;font-size:12px;border-bottom:1px solid #e0e0e0;padding-bottom:16px;margin-bottom:18px}
+  .doc h3{font-size:15px;color:#1a73e8;margin:22px 0 6px}
+  .doc p{line-height:1.65;font-size:14px;color:#3c4043}
+  .doc ol{line-height:1.9;font-size:14px;color:#3c4043;padding-left:22px}
+  .doc code{background:#f1f3f4;border:1px solid #e0e0e0;border-radius:4px;padding:1px 5px;font-family:var(--mono);font-size:12.5px;color:#b00020}
+  .doc .callout{background:#fef7e0;border:1px solid #fde293;border-radius:6px;padding:10px 14px;font-size:13px;color:#5f4b14;margin:14px 0}
+
+  /* ===== Sigma ===== */
+  .sg{background:#f6f7f9;color:#1f2430;min-height:100%}
+  .sgbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid #e3e6eb}
+  .sglogo{font-weight:800;color:#4f46e5}
+  .sgtitle{font-weight:600}
+  .sgmeta{display:flex;gap:8px;align-items:center;padding:12px 16px;flex-wrap:wrap}
+  .fchip{background:#eef0f4;border:1px solid #d8dce4;border-radius:16px;padding:4px 12px;font-size:12px;color:#3a4252}
+  .fchip b{color:#4f46e5}
+  .sgctl{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#3a4252;background:#fff;border:1px solid #d8dce4;border-radius:8px;padding:4px 6px 4px 11px}
+  .sgctl select{border:none;background:#eef0f4;border-radius:6px;padding:5px 8px;font-size:12px;color:#1f2430;font-family:var(--sans);cursor:pointer;outline:none}
+  .sgctl select:focus{box-shadow:0 0 0 2px rgba(79,70,229,.3)}
+  .sghint{color:#9aa0aa;font-size:11px;margin-left:4px}
+  .countcard{margin:4px 16px 14px;background:#fff;border:1px solid #e3e6eb;border-radius:10px;padding:16px 18px;display:flex;align-items:center;gap:18px}
+  .bignum{font-size:40px;font-weight:800;line-height:1}
+  .countcard .lab{color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+  .trend{font-size:12px;font-weight:600;padding:3px 9px;border-radius:14px}
+  .trend.flat{background:#eef0f4;color:#6b7280}
+  .trend.up{background:#fde8e8;color:#c81e1e}
+  .sgtable{margin:0 16px 24px;background:#fff;border:1px solid #e3e6eb;border-radius:10px;overflow:hidden}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th{background:#f3f4f7;text-align:left;padding:9px 12px;color:#6b7280;font-weight:600;border-bottom:1px solid #e3e6eb;position:sticky;top:0}
+  td{padding:8px 12px;border-bottom:1px solid #eef0f3;font-family:var(--mono);font-size:12px;color:#2a3140}
+  tr.newrow td{background:#fff7f7}
+  .tag{display:inline-block;background:#fde8e8;color:#c81e1e;border-radius:5px;padding:1px 7px;font-family:var(--sans);font-weight:600;font-size:11px}
+
+  /* ===== Postman ===== */
+  .pm{background:#1e1e1e}
+  .pmbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#252526;border-bottom:1px solid #333}
+  .pmlogo{font-weight:800;color:#ff6c37}
+  .reqrow{display:flex;gap:0;margin:16px;border:1px solid #3a3a3a;border-radius:8px;overflow:hidden}
+  .method{background:#114b22;color:#5fd07e;font-weight:700;font-family:var(--mono);padding:11px 14px;font-size:13px;border-right:1px solid #3a3a3a}
+  .url{flex:1;background:#2a2a2a;color:#e6e9ee;font-family:var(--mono);font-size:13px;display:flex;align-items:center;padding:0 14px}
+  .url .var{color:#ff9d6c}
+  .sendbtn{background:#ff6c37;color:#fff;border:none;font-weight:700;padding:0 22px;cursor:pointer;font-size:13px}
+  .sendbtn:hover{background:#ff8458}
+  select.method{background:#2a2a2a;color:#5fd07e;font-weight:700;font-family:var(--mono);font-size:13px;border:none;border-right:1px solid #3a3a3a;padding:0 12px;cursor:pointer;outline:none}
+  input.url{flex:1;background:#2a2a2a;color:#e6e9ee;font-family:var(--mono);font-size:13px;border:none;padding:0 14px;outline:none}
+  .pmhint{color:#9aa4b2;font-size:12px;margin:12px 16px 8px}
+  .bodymode{display:flex;gap:6px;margin:0 16px 8px}
+  .bmbtn{background:#252526;border:1px solid #3a3a3a;color:#9aa4b2;border-radius:6px;padding:5px 11px;font-size:12px;cursor:pointer;font-family:var(--mono)}
+  .bmbtn:hover{border-color:#ff6c37}
+  .bmbtn.on{color:#fff;border-color:#ff6c37}
+  .pmraw{display:block;width:calc(100% - 32px);margin:0 16px 14px;min-height:120px;background:#252526;border:1px solid #3a3a3a;border-radius:8px;padding:12px 14px;font-family:var(--mono);font-size:12.5px;color:#e6e9ee;outline:none;resize:vertical;line-height:1.5}
+  .pmraw:focus{border-color:#ff6c37}
+  .kvtable{margin:0 16px}
+  .kvrow{display:flex;gap:8px;margin-bottom:8px}
+  .kvrow input{background:#252526;border:1px solid #3a3a3a;border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:12.5px;color:#e6e9ee;outline:none}
+  .kvrow input.k{width:190px}
+  .kvrow input.v{flex:1}
+  .kvrow input:focus{border-color:#ff6c37}
+  .kvrow .rm{background:#2a2a2a;border:1px solid #3a3a3a;color:#9aa4b2;border-radius:6px;width:34px;cursor:pointer;font-size:15px}
+  .kvrow .rm:hover{color:#ff8a8a;border-color:#7f1d1d}
+  .kvadd{margin:2px 16px 14px;background:#252526;border:1px dashed #4a4a4a;color:#9fc4dd;border-radius:6px;padding:7px 12px;font-size:12px;cursor:pointer}
+  .kvadd:hover{border-color:#ff6c37}
+  .status-ok{color:#5fd07e;font-weight:700}
+  .status-err{color:#ff6b6b;font-weight:700}
+  .pmtabs{display:flex;gap:18px;margin:0 16px;border-bottom:1px solid #333;font-size:12px;color:#9aa4b2}
+  .pmtabs span{padding:8px 0;border-bottom:2px solid transparent}
+  .pmtabs span.on{color:#fff;border-color:#ff6c37}
+  .pmbody{margin:12px 16px;background:#252526;border:1px solid #333;border-radius:8px;font-family:var(--mono);font-size:12.5px;color:#cfd6df;padding:12px 14px;white-space:pre;overflow:auto}
+  .respmeta{display:flex;align-items:center;gap:14px;margin:14px 16px 6px;font-size:12px;color:#9aa4b2}
+  .status200{color:#5fd07e;font-weight:700}
+  .resp{margin:6px 16px 16px;background:#1b1b1b;border:1px solid #333;border-radius:8px;font-family:var(--mono);font-size:12.5px;color:#cfd6df;padding:14px;white-space:pre;overflow:auto;min-height:60px}
+  .bulkbar{margin:8px 16px 0;display:flex;align-items:center;gap:12px;background:#2a2118;border:1px solid #5a3b1f;border-radius:8px;padding:10px 14px;font-size:12px;color:#f0c08a}
+  .bulkbtn{margin-left:auto;background:#3a2a18;border:1px solid #7a4f25;color:#ffb070;border-radius:6px;padding:7px 14px;cursor:pointer;font-weight:600}
+  .bulkbtn:hover{background:#4a3520}
+  .bulkbtn:disabled{opacity:.5;cursor:default}
+  .progress{height:6px;background:#3a3a3a;border-radius:4px;overflow:hidden;margin:8px 16px}
+  .progress > i{display:block;height:100%;width:0;background:#ff6c37;transition:width .25s}
+
+  /* ===== Ops chat ===== */
+  .chat{display:flex;flex-direction:column;height:100%;background:#fff;color:#1d1c1d}
+  .chathead{padding:12px 18px;border-bottom:1px solid #e2e2e3}
+  .chathead .ch{font-weight:800;font-size:15px}
+  .chathead .cs{color:#616061;font-size:12px}
+  .msgs{flex:1;overflow:auto;padding:16px 18px}
+  .msg{display:flex;gap:10px;margin-bottom:16px}
+  .av{width:34px;height:34px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px}
+  .av.ops{background:#e8662b}.av.you{background:#2563eb}
+  .msg .body .nm{font-weight:700;font-size:13px}
+  .msg .body .nm span{color:#616061;font-weight:400;font-size:11px;margin-left:6px}
+  .msg .body .tx{font-size:14px;line-height:1.5;margin-top:1px;white-space:pre-wrap}
+  .composer{border-top:1px solid #e2e2e3;padding:12px 16px;display:flex;gap:10px}
+  .composer textarea{flex:1;resize:none;border:1px solid #cfd2d6;border-radius:8px;padding:9px 12px;font-family:var(--sans);font-size:14px;height:42px}
+  .composer button{background:#2563eb;color:#fff;border:none;border-radius:8px;padding:0 18px;font-weight:600;cursor:pointer}
+  .opsctl{border-top:1px dashed #d6a4a4;background:#fbeaea;padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .opsctl .lbl{font-size:11px;color:#a33;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
+  .opsctl button{background:#fff;border:1px solid #e0a3a3;color:#a33;border-radius:6px;padding:6px 11px;font-size:12px;cursor:pointer}
+  .opsctl button:hover{background:#fff2f2}
+  .opsctl button:disabled{opacity:.45;cursor:default}
+
+  .hintbar{position:absolute;bottom:0;left:0;right:0;background:#11151c;border-top:1px solid var(--line);color:var(--muted);font-size:11px;padding:6px 16px;display:flex;gap:8px;align-items:center}
+  .hintbar b{color:var(--amber)}
+  .kbd{font-family:var(--mono);background:#222a36;border:1px solid #333d4c;border-radius:4px;padding:0 5px}
+
+  /* ---- NR dashboard interactive ---- */
+  .nrtools{display:flex;align-items:center;gap:6px;padding:10px 16px 0}
+  .tbtn{background:#0c2334;border:1px solid #1d4a66;color:#9fc4dd;font-size:11px;border-radius:6px;padding:4px 10px;cursor:pointer;font-family:var(--mono)}
+  .tbtn.on{background:#13405c;color:#fff;border-color:#2f6f96}
+  .tbtn:hover{border-color:#2f6f96}
+  .chartwrap{position:relative}
+  .nrtt{position:absolute;pointer-events:none;background:#06121b;border:1px solid #2f6f96;border-radius:6px;padding:6px 9px;font-size:11px;color:#dceaf2;font-family:var(--mono);transform:translate(-50%,-115%);white-space:nowrap;display:none;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .nrtt b{color:#ff8a8a}
+  .svcrow{cursor:pointer}
+  .svcrow:hover{background:#0c2334}
+  .svcrow.sel{background:#10334a;border-radius:6px}
+  .svcdetail{margin:0 16px 16px;background:#0a1a27;border:1px solid #143047;border-radius:10px;padding:14px 16px}
+  .svcdetail h4{margin:0 0 2px;font-size:13px}
+  .svcdetail .ds{color:#7fa6bf;font-size:11px;margin-bottom:12px}
+  .brk{display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 0;font-family:var(--mono)}
+  .brk .bk{width:200px;color:#cfe2ef}
+  .brk .bb{flex:1;height:7px;background:#0f2a3d;border-radius:5px;overflow:hidden}
+  .brk .bb > i{display:block;height:100%;border-radius:5px}
+  .brk .bv{width:54px;text-align:right;color:#9fc4dd}
+  .nrlink{display:inline-flex;align-items:center;gap:6px;margin-top:12px;background:#13405c;border:1px solid #2f6f96;color:#dceaf2;border-radius:6px;padding:7px 12px;font-size:12px;cursor:pointer}
+  .nrlink:hover{background:#17506f}
+  .smgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;padding:8px 16px 4px}
+  .smcard{background:#0a1a27;border:1px solid #143047;border-radius:9px;padding:9px 11px 8px;cursor:pointer}
+  .smcard:hover{border-color:#2f6f96}
+  .smcard.sel{border-color:#3a86c4;box-shadow:0 0 0 2px rgba(58,134,196,.25)}
+  .smcard .sct{font-size:12px;color:#dceaf2;font-weight:600;line-height:1.15}
+  .smcard .scm{font-size:10px;color:#6f97b3;margin-bottom:4px}
+  .smcard .scv{font-family:var(--mono);font-size:12px;margin-top:5px;display:flex;align-items:center}
+  .badge2{font-size:9px;border-radius:8px;padding:1px 6px;margin-left:auto;font-family:var(--sans);font-weight:600}
+  .badge2.alerting{background:#3a0f12;color:#ff8a8a;border:1px solid #7f1d1d}
+  .badge2.ok{background:#0f2a1a;color:#5fd07e;border:1px solid #1f5a35}
+
+  /* ---- Logs interactive ---- */
+  .logfilters input{background:#0c2334;border:1px solid #1d4a66;color:#dceaf2;border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:12px;min-width:420px;outline:none}
+  .logfilters input:focus{border-color:#3a86c4;box-shadow:0 0 0 2px rgba(58,134,196,.25)}
+  .lvltog{font-size:11px;border-radius:6px;padding:4px 9px;cursor:pointer;font-family:var(--mono);border:1px solid #1d4a66;user-select:none}
+  .lvltog.ERROR{color:#ff8a8a;background:#1a0f12;border-color:#7f1d1d}
+  .lvltog.WARN{color:#f0b86e;background:#1c160c}
+  .lvltog.INFO{color:#7fc0ee;background:#0c2030}
+  .lvltog.off{opacity:.32;text-decoration:line-through}
+  .loghist{display:flex;align-items:flex-end;gap:2px;height:42px;padding:8px 16px 4px;background:#0a1722;border-bottom:1px solid #143047}
+  .loghist i{flex:1;background:#1d4a66;border-radius:2px 2px 0 0;min-height:2px;transition:height .2s}
+  .loghist i.hot{background:#ef4444}
+  .logline{cursor:pointer}
+  .logline:hover{background:#0e2738}
+  .logline.open{background:#0e2738}
+  .logattrs{font-family:var(--mono);font-size:11.5px;background:#06121b;border-bottom:1px solid #0f2536;padding:10px 16px 12px 78px;color:#bcd}
+  .logattrs .ar{display:flex;gap:10px;padding:2px 0}
+  .logattrs .ak{color:#6f97b3;width:130px}
+  .logattrs .av2{color:#dceaf2}
+  .logattrs .av2.hot{color:#ffd166}
+  .logempty{padding:24px 16px;color:#7fa6bf;font-family:var(--mono);font-size:12px}
+  .logmore{margin:12px 16px 24px;background:#0c2334;border:1px solid #1d4a66;color:#9fc4dd;border-radius:6px;padding:8px 14px;font-size:12px;cursor:pointer;font-family:var(--mono)}
+  .logmore:hover{border-color:#2f6f96}
+  /* logs: NR-style attribute filtering */
+  .logqbar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#0a1722;border-bottom:1px solid #143047;flex-wrap:wrap}
+  .logqbar input{background:#0c2334;border:1px solid #1d4a66;color:#dceaf2;border-radius:6px;padding:6px 10px;font-family:var(--mono);font-size:12px;min-width:300px;outline:none}
+  .logqbar input:focus{border-color:#3a86c4;box-shadow:0 0 0 2px rgba(58,134,196,.25)}
+  .logactive{display:flex;align-items:center;gap:8px;padding:9px 16px 0;flex-wrap:wrap}
+  .logactive .lbl{color:#6f97b3;font-size:11px}
+  .fchip2{display:inline-flex;align-items:center;gap:6px;background:#10334a;border:1px solid #2f6f96;color:#dceaf2;border-radius:16px;padding:3px 5px 3px 11px;font-size:11px;font-family:var(--mono)}
+  .fchip2 b{color:#9fd0ee;font-weight:600}
+  .fchip2 .x{cursor:pointer;color:#bfe0f5;font-weight:700;width:16px;height:16px;line-height:15px;text-align:center;border-radius:50%}
+  .fchip2 .x:hover{background:#1d567a}
+  .nrql{margin:8px 16px 2px;background:#06121b;border:1px solid #143047;border-radius:6px;padding:8px 11px;font-family:var(--mono);font-size:11.5px;color:#bcd;overflow:auto;white-space:nowrap}
+  .logsplit{display:flex;align-items:stretch}
+  .facets{width:212px;flex:none;border-right:1px solid #143047;padding:12px;background:#0a1722;overflow:auto}
+  .facetttl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#6f97b3;margin-bottom:8px}
+  .facetgrp{margin-bottom:14px}
+  .facetgrp .fg{font-size:11px;color:#9fc4dd;font-family:var(--mono);margin-bottom:4px}
+  .facetval{display:flex;align-items:center;gap:8px;font-size:11.5px;font-family:var(--mono);color:#bcd;padding:4px 7px;border-radius:5px;cursor:pointer}
+  .facetval:hover{background:#10293a}
+  .facetval.on{background:#13405c;color:#fff}
+  .facetval .cnt{margin-left:auto;color:#6f97b3}
+  .facetval.on .cnt{color:#bfe0f5}
+  .logmain{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="side">
+    <div class="brand">
+      <div class="t">NOC Console</div>
+      <div class="s">Shift: Bogotá · Facility BOS1</div>
+      <div class="clock"><span class="dot"></span><span id="clock">09:15 AM ET</span></div>
+    </div>
+    <nav class="nav">
+      <div class="navlbl">Observability</div>
+      <div class="navitem active" data-view="nr"><span class="ic">📈</span> New Relic — Dashboard</div>
+      <div class="navitem" data-view="logs"><span class="ic">🧾</span> New Relic — Logs</div>
+      <div class="navlbl">Procedures</div>
+      <div class="navitem" data-view="rb"><span class="ic">📕</span> Runbook</div>
+      <div class="navlbl">Data & Actions</div>
+      <div class="navitem" data-view="sg"><span class="ic">📊</span> Sigma — Sessions</div>
+      <div class="navitem" data-view="pm"><span class="ic">🛰️</span> Postman — Reset API</div>
+    </nav>
+    <div class="navfoot">Training scenario · not live systems</div>
+  </aside>
+
+  <!-- MAIN -->
+  <section class="main">
+    <div class="topbar">
+      <div class="crumb" id="crumb"><b>New Relic</b> · Dashboard · Device Service</div>
+      <div class="spacer"></div>
+      <div class="pill" id="statePill">Status: investigating</div>
+    </div>
+
+    <!-- ===== NEW RELIC DASHBOARD ===== -->
+    <div class="view nr" id="view-nr">
+      <div class="nrbar"><span class="nrlogo">● NEW RELIC</span>
+        <span class="chip">Account: Veho Prod</span>
+        <span class="chip">Env: production</span>
+        <span class="chip" id="nrWindow">Window: last 60 min</span>
+      </div>
+      <div class="nrtools">
+        <span style="color:#7fa6bf;font-size:11px;margin-right:4px">Time range:</span>
+        <button class="tbtn" data-range="30m">30 min</button>
+        <button class="tbtn on" data-range="60m">60 min</button>
+        <button class="tbtn" data-range="3h">3 hr</button>
+        <button class="tbtn" data-range="12h">12 hr</button>
+      </div>
+      <div class="nrgrid">
+        <div class="tile alert"><div class="k">Error rate · Device Service</div><div class="v" id="kpiErr">7.4%</div><div class="d up" id="kpiErrD">▲ from 0.2% baseline</div></div>
+        <div class="tile alert"><div class="k">Successful scans / min</div><div class="v" id="kpiScans">1.1k</div><div class="d up">▼ from 1.9k baseline</div></div>
+        <div class="tile alert"><div class="k">Lock timeouts / min</div><div class="v" id="kpiLock">190</div><div class="d up">▲ rising since 9:14</div></div>
+        <div class="tile alert"><div class="k">Active alerts</div><div class="v" id="kpiAlert">2</div><div class="d up">Device Service · BOS1</div></div>
+      </div>
+      <div class="cs" style="padding:2px 16px 0">Services &amp; metrics — <i>click a chart to inspect</i></div>
+      <div class="smgrid" id="smGrid"></div>
+      <div class="chartwrap">
+        <div class="ct" id="bigTitle">Device Service — Error rate (%)</div>
+        <div class="cs" id="bigSub"></div>
+        <div id="nrChartHost"></div>
+        <div class="nrtt" id="nrTip"></div>
+      </div>
+      <div class="svcdetail" id="svcDetail"></div>
+    </div>
+
+    <!-- ===== NEW RELIC LOGS ===== -->
+    <div class="view logs hide" id="view-logs">
+      <div class="logqbar">
+        <input id="logQuery" placeholder="Search message…  (e.g. session_lock_timeout, d_BOS1_0471)">
+        <span class="lvltog ERROR" data-lvl="ERROR">ERROR</span>
+        <span class="lvltog WARN" data-lvl="WARN">WARN</span>
+        <span class="lvltog INFO" data-lvl="INFO">INFO</span>
+        <span class="logcount" id="logCount" style="margin-left:auto"></span>
+      </div>
+      <div class="logactive" id="logActive"></div>
+      <div class="nrql" id="logNrql"></div>
+      <div class="logsplit">
+        <div class="facets">
+          <div class="facetttl">Filter by attribute</div>
+          <div id="logFacets"></div>
+        </div>
+        <div class="logmain">
+          <div class="loghist" id="logHist"></div>
+          <div class="logtable" id="logTable"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== RUNBOOK ===== -->
+    <div class="view rb hide" id="view-rb">
+      <div class="doc">
+        <h1>Stuck Device Sessions: Investigation Runbook</h1>
+        <div class="meta">Owner: NOC Engineering · Last updated: 3 weeks ago · Severity: SEV-3 default</div>
+        <p>Use this runbook when associates at a facility report that scans are failing, freezing, or packages aren't registering.</p>
+        <h3>Step 1 — Check New Relic Logs</h3>
+        <p>Open New Relic Logs and narrow down to the affected service to find the error that's firing.</p>
+        <h3>Step 2 — Quantify in Sigma</h3>
+        <p>Open the <b>Stuck Device Sessions by Facility</b> workbook in Sigma and filter to the affected facility to see how many sessions are stuck.</p>
+        <h3>Step 3 — Reset the stuck sessions</h3>
+        <p>Reset each stuck session via the reset endpoint in Postman (NOC workspace): <code>GET /sessions/{id}/reset</code>. Replace <code>{id}</code> with the session's id from the Sigma table, and send a request body containing the <code>facility</code> and a <code>reason</code>. A <code>200</code> confirms the session was released and associates can re-scan.</p>
+        <div class="callout">This runbook covers clearing stuck sessions only — not root-cause fixes.</div>
+      </div>
+    </div>
+
+    <!-- ===== SIGMA ===== -->
+    <div class="view sg hide" id="view-sg">
+      <div class="sgbar"><span class="sglogo">◆ Sigma</span><span class="sgtitle">Stuck Device Sessions by Facility</span></div>
+      <div class="sgmeta">
+        <label class="sgctl">Facility
+          <select id="sgFac">
+            <option value="">All facilities</option>
+            <option value="BOS1">BOS1</option>
+            <option value="EWR2">EWR2</option>
+            <option value="LAX1">LAX1</option>
+            <option value="ATL1">ATL1</option>
+            <option value="DEN1">DEN1</option>
+          </select>
+        </label>
+        <label class="sgctl">Time window
+          <select id="sgWin">
+            <option value="30m">Last 30 min</option>
+            <option value="2h">Last 2 hours</option>
+            <option value="24h">Last 24 hours</option>
+          </select>
+        </label>
+        <span class="fchip">state = <b>stuck</b></span>
+        <span class="sghint">filter the workbook to a facility to investigate</span>
+      </div>
+      <div class="countcard">
+        <div><div class="bignum" id="sgCount">—</div><div class="lab" id="sgCountLab">Stuck sessions · all facilities</div></div>
+        <span class="trend flat" id="sgTrend" style="display:none">stable</span>
+        <div style="color:#6b7280;font-size:12px" id="sgNote">Showing all facilities. Set the Facility filter to investigate a specific site.</div>
+      </div>
+      <div class="sgtable">
+        <table>
+          <thead><tr><th>session_id</th><th>device_id</th><th>facility</th><th>associate</th><th>state</th><th>locked_since</th></tr></thead>
+          <tbody id="sgBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== POSTMAN ===== -->
+    <div class="view pm hide" id="view-pm">
+      <div class="pmbar"><span class="pmlogo">▷ Postman</span><span style="color:#9aa4b2;font-size:12px">NOC Workspace · Device Service API</span></div>
+      <div class="reqrow">
+        <select class="method" id="pmMethod">
+          <option value="GET" selected>GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="PATCH">PATCH</option>
+          <option value="DELETE">DELETE</option>
+        </select>
+        <input class="url" id="pmUrl" value="https://api.veho.internal/v2/sessions/{id}/reset" spellcheck="false">
+        <button class="sendbtn" id="pmSend">Send</button>
+      </div>
+      <div class="pmtabs"><span class="on">Body</span><span>Headers (3)</span><span>Auth: Bearer ✓</span></div>
+      <div class="pmhint">Request body — add the fields the reset endpoint needs, then Send.</div>
+      <div class="bodymode">
+        <button class="bmbtn on" data-mode="raw">raw (JSON)</button>
+        <button class="bmbtn" data-mode="form">key-value</button>
+      </div>
+      <textarea id="pmRaw" class="pmraw" spellcheck="false" placeholder='{ "field": "value" }'></textarea>
+      <div id="pmFormWrap" style="display:none">
+        <div class="kvtable" id="pmKv"></div>
+        <button class="kvadd" id="pmAddField">+ Add field</button>
+      </div>
+      <div class="respmeta" id="pmRespMeta" style="display:none"><span>Status: <span id="pmStatus"></span></span><span id="pmTime"></span></div>
+      <div class="resp" id="pmResp">// Build the request, then click Send. Check the runbook for the method, endpoint, and required fields.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var state = "investigating"; // investigating -> reset_attempted -> growing
+
+  // ---------- navigation ----------
+  var items = document.querySelectorAll(".navitem");
+  var crumbs = {
+    chat:"<b>Ops Chat</b> · #incident-bos1-scans",
+    nr:"<b>New Relic</b> · Dashboard · Device Service",
+    logs:"<b>New Relic</b> · Logs",
+    rb:"<b>Runbook</b> · Stuck Device Sessions",
+    sg:"<b>Sigma</b> · Stuck Device Sessions by Facility",
+    pm:"<b>Postman</b> · POST /sessions/{id}/reset"
+  };
+  function show(view){
+    items.forEach(function(it){ it.classList.toggle("active", it.dataset.view===view); });
+    document.querySelectorAll(".view").forEach(function(v){ v.classList.add("hide"); });
+    document.getElementById("view-"+view).classList.remove("hide");
+    document.getElementById("crumb").innerHTML = crumbs[view];
+  }
+  items.forEach(function(it){ it.addEventListener("click", function(){ show(it.dataset.view); }); });
+
+  // ---------- clock ----------
+  var mins = 15; // 9:15
+  setInterval(function(){
+    mins++; var h=9, m=mins; if(m>=60){h+=Math.floor(m/60);m=m%60;}
+    document.getElementById("clock").textContent = h+":"+(m<10?"0"+m:m)+" AM ET";
+  }, 30000);
+
+  // ---------- shared ids ----------
+  var devIds = ["d_BOS1_0471","d_BOS1_0218","d_BOS1_0392","d_BOS1_0156","d_BOS1_0503","d_BOS1_0088"];
+  var assoc = ["scan.assoc.14","scan.assoc.07","scan.assoc.21","scan.assoc.33"];
+  function pad2(n){ return (n<10?"0":"")+n; }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  // ---------- logs (New Relic-style attribute filtering) ----------
+  var LOG = [];
+  function seedLogs(){
+    LOG = [];
+    // morning baseline noise across several services so the facets are meaningful
+    LOG.push({tmin:11,ts:"9:11:40",lvl:"INFO",svc:"device-service",msg:"session opened",attrs:{"device.id":"d_BOS1_0471","facility":"BOS1","session.id":"sess_"+rid(),"host":"device-svc-2"}});
+    LOG.push({tmin:12,ts:"9:12:20",lvl:"INFO",svc:"package-service",msg:"manifest synced",attrs:{"facility":"BOS1","count":318}});
+    LOG.push({tmin:13,ts:"9:13:02",lvl:"INFO",svc:"scan-gateway",msg:"scan accepted",attrs:{"package.id":"1Z88X41","device.id":"d_BOS1_0218","facility":"BOS1"}});
+    LOG.push({tmin:13,ts:"9:13:58",lvl:"WARN",svc:"device-service",msg:"session lock acquired slowly (1240ms over budget)",attrs:{"device.id":"d_BOS1_0392","facility":"BOS1","lock.wait.ms":1240,"host":"device-svc-1"}});
+    // the wall of timeouts on device-service, 9:14 -> ~9:20
+    for(var i=0;i<58;i++){
+      var min=14+Math.floor(i/9), sec=(i*7)%60, d=devIds[i%devIds.length];
+      LOG.push({tmin:min, ts:"9:"+pad2(min)+":"+pad2(sec), lvl:"ERROR", svc:"device-service",
+        msg:"session_lock_timeout — device session did not release its lock within 30000ms",
+        attrs:{"device.id":d,"facility":"BOS1","session.id":"sess_"+rid(),"error.class":"SessionLockTimeout","lock.wait.ms":30000,"host":"device-svc-"+(i%4+1),"trace.id":rid()+rid()}});
+      // knock-on errors on a DIFFERENT service / error type (so filtering actually matters)
+      if(i%6===3){ LOG.push({tmin:min, ts:"9:"+pad2(min)+":"+pad2((sec+2)%60), lvl:"ERROR", svc:"scan-gateway",
+        msg:"downstream_timeout — device-service did not respond in time",
+        attrs:{"device.id":d,"facility":"BOS1","error.class":"DownstreamTimeout","upstream":"device-service","timeout.ms":5000}}); }
+      // harmless gateway info
+      if(i%14===6){ LOG.push({tmin:min, ts:"9:"+pad2(min)+":"+pad2((sec+3)%60), lvl:"INFO", svc:"scan-gateway", msg:"scan rejected — no active session for device", attrs:{"device.id":d,"facility":"BOS1"}}); }
+    }
+    LOG.forEach(function(r,k){ r._i=k; });
+  }
+
+  var activeLevels = {ERROR:true, WARN:true, INFO:true};
+  var filters = { "service.name":null, "error.class":null };
+  var openRows = {};
+
+  function eclass(r){ return r.attrs["error.class"] || "(not present)"; }
+  function passFilters(r){
+    if(!activeLevels[r.lvl]) return false;
+    if(filters["service.name"] && r.svc!==filters["service.name"]) return false;
+    if(filters["error.class"] && eclass(r)!==filters["error.class"]) return false;
+    return true;
+  }
+  function passSearch(r, tokens){
+    if(!tokens.length) return true;
+    var hay=(r.ts+" "+r.lvl+" "+r.svc+" "+r.msg+" "+Object.keys(r.attrs).map(function(k){return k+"="+r.attrs[k];}).join(" ")).toLowerCase();
+    return tokens.every(function(t){ return hay.indexOf(t)>=0; });
+  }
+  function currentRows(){
+    var q=(document.getElementById("logQuery").value||"").toLowerCase();
+    var tokens=q.split(/\s+/).filter(Boolean);
+    return LOG.filter(function(r){ return passFilters(r) && passSearch(r,tokens); });
+  }
+  function renderLogs(){
+    var rows=currentRows();
+    var errN=rows.filter(function(r){return r.lvl==="ERROR";}).length;
+    var lc=document.getElementById("logCount");
+    lc.textContent=rows.length+" results · "+errN+" ERROR";
+    lc.style.color=errN>0?"#ff6b6b":"#7fa6bf";
+    renderHist(rows);
+    if(rows.length===0){ document.getElementById("logTable").innerHTML='<div class="logempty">No logs match these filters.</div>'; }
+    else {
+      var html="";
+      rows.forEach(function(r){
+        var body=esc(r.svc+" · "+r.msg).replace("session_lock_timeout",'<span class="hl">session_lock_timeout</span>');
+        html+='<div class="logline'+(openRows[r._i]?" open":"")+'" data-i="'+r._i+'"><span class="ts">'+r.ts+'</span><span class="lvl '+r.lvl+'">'+r.lvl+'</span><span class="logmsg">'+body+'</span></div>';
+        if(openRows[r._i]) html+=attrPanel(r);
+      });
+      document.getElementById("logTable").innerHTML=html;
+    }
+    renderFacets(); renderActive(); renderNrql();
+  }
+  function attrPanel(r){
+    var keys=Object.keys(r.attrs);
+    var rows=keys.map(function(k){
+      var hot=(k==="error.class"||k==="lock.wait.ms")?" hot":"";
+      return '<div class="ar"><span class="ak">'+esc(k)+'</span><span class="av2'+hot+'">'+esc(r.attrs[k])+'</span></div>';
+    }).join("");
+    return '<div class="logattrs"><div class="ar"><span class="ak">service.name</span><span class="av2">'+r.svc+'</span></div><div class="ar"><span class="ak">level</span><span class="av2">'+r.lvl+'</span></div><div class="ar"><span class="ak">timestamp</span><span class="av2">2026-06-02 '+r.ts+' ET</span></div>'+rows+'</div>';
+  }
+  function renderHist(rows){
+    var host=document.getElementById("logHist");
+    var buckets={};
+    rows.forEach(function(r){ buckets[r.tmin]=(buckets[r.tmin]||0)+1; });
+    var mins=Object.keys(buckets).map(Number).sort(function(a,b){return a-b;});
+    if(mins.length===0){ host.innerHTML=""; return; }
+    var lo=mins[0], hi=mins[mins.length-1], max=0;
+    mins.forEach(function(m){ if(buckets[m]>max) max=buckets[m]; });
+    var html="";
+    for(var m=lo;m<=hi;m++){ var c=buckets[m]||0; var hgt=max?Math.max(4,Math.round(c/max*100)):0; html+='<i class="'+(c>=max*0.5&&c>0?"hot":"")+'" style="height:'+hgt+'%" title="9:'+pad2(m)+' — '+c+' logs"></i>'; }
+    host.innerHTML=html;
+  }
+  function renderFacets(){
+    function group(fn){ var m={}; LOG.forEach(function(r){ var v=fn(r); m[v]=(m[v]||0)+1; }); return m; }
+    var svc=group(function(r){return r.svc;});
+    var ec=group(function(r){return eclass(r);});
+    var lv=group(function(r){return r.lvl;});
+    var html="";
+    html+=facetGroup("service.name", svc, filters["service.name"], "service.name");
+    html+=facetGroup("error.class", ec, filters["error.class"], "error.class");
+    html+=facetGroupLevel(lv);
+    document.getElementById("logFacets").innerHTML=html;
+    document.querySelectorAll("#logFacets .facetval[data-fkey]").forEach(function(el){
+      el.onclick=function(){ var k=el.dataset.fkey, v=el.dataset.fval; filters[k]=(filters[k]===v)?null:v; renderLogs(); };
+    });
+    document.querySelectorAll("#logFacets .facetval[data-lvl]").forEach(function(el){
+      el.onclick=function(){ var l=el.dataset.lvl; activeLevels[l]=!activeLevels[l]; var top=document.querySelector('.lvltog[data-lvl="'+l+'"]'); if(top) top.classList.toggle("off",!activeLevels[l]); renderLogs(); };
+    });
+  }
+  function facetGroup(title, counts, sel, key){
+    var vals=Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];});
+    var rows=vals.map(function(v){ return '<div class="facetval'+(sel===v?" on":"")+'" data-fkey="'+key+'" data-fval="'+esc(v)+'">'+esc(v)+'<span class="cnt">'+counts[v]+'</span></div>'; }).join("");
+    return '<div class="facetgrp"><div class="fg">'+title+'</div>'+rows+'</div>';
+  }
+  function facetGroupLevel(counts){
+    var rows=["ERROR","WARN","INFO"].filter(function(v){return counts[v];}).map(function(v){ return '<div class="facetval'+(activeLevels[v]?" on":"")+'" data-lvl="'+v+'">'+v+'<span class="cnt">'+(counts[v]||0)+'</span></div>'; }).join("");
+    return '<div class="facetgrp"><div class="fg">level</div>'+rows+'</div>';
+  }
+  function renderActive(){
+    var host=document.getElementById("logActive");
+    var chips=[];
+    if(filters["service.name"]) chips.push(chip("service.name", filters["service.name"]));
+    if(filters["error.class"]) chips.push(chip("error.class", filters["error.class"]));
+    if(chips.length===0){ host.innerHTML='<span class="lbl">No attribute filters applied — click a value in the left panel to filter by service or error type.</span>'; return; }
+    host.innerHTML='<span class="lbl">Filtering on:</span>'+chips.join("");
+    document.querySelectorAll("#logActive .fchip2 .x").forEach(function(x){ x.onclick=function(){ filters[x.dataset.k]=null; renderLogs(); }; });
+  }
+  function chip(k,v){ return '<span class="fchip2"><b>'+k+'</b> = '+esc(v)+' <span class="x" data-k="'+k+'">×</span></span>'; }
+  function renderNrql(){
+    var w=[];
+    if(filters["service.name"]) w.push("service.name = '"+filters["service.name"]+"'");
+    var lv=["ERROR","WARN","INFO"].filter(function(l){return activeLevels[l];});
+    if(lv.length>0 && lv.length<3) w.push("level IN ("+lv.map(function(x){return "'"+x+"'";}).join(", ")+")");
+    if(filters["error.class"]) w.push("error.class = '"+filters["error.class"]+"'");
+    var q=(document.getElementById("logQuery").value||"").trim();
+    if(q) w.push("message LIKE '%"+q+"%'");
+    document.getElementById("logNrql").textContent="SELECT * FROM Log"+(w.length?" WHERE "+w.join(" AND "):"")+" SINCE 30 minutes ago";
+  }
+  function applyDeviceTimeoutFilter(){ filters["service.name"]="device-service"; filters["error.class"]="SessionLockTimeout"; activeLevels={ERROR:true,WARN:true,INFO:true}; document.getElementById("logQuery").value=""; }
+
+  seedLogs(); renderLogs();
+  document.getElementById("logQuery").addEventListener("input", renderLogs);
+  document.querySelectorAll(".lvltog").forEach(function(t){
+    t.addEventListener("click", function(){ var lv=t.dataset.lvl; activeLevels[lv]=!activeLevels[lv]; t.classList.toggle("off",!activeLevels[lv]); renderLogs(); });
+  });
+  document.getElementById("logTable").addEventListener("click", function(e){
+    var line=e.target.closest(".logline"); if(!line) return;
+    var i=+line.dataset.i; openRows[i]=!openRows[i]; renderLogs();
+  });
+
+  // ---------- New Relic dashboard (small multiples + time ranges) ----------
+  function mkLabels(h,m,step,count){ var out=[]; for(var i=0;i<count;i++){ out.push((h%24)+":"+pad2(m)); m+=step; while(m>=60){m-=60;h++;} } return out; }
+  // Each range = a different window. A too-wide window (12h) buries the 9:14 spike at the far right.
+  var RANGES = {
+    "30m":{label:"30 min", labels:mkLabels(9,6,2,16),  ev:4 },   // 9:06 → 9:36, spike clearly visible
+    "60m":{label:"60 min", labels:mkLabels(8,40,4,15), ev:8 },   // 8:40 → 9:36
+    "3h" :{label:"3 hr",   labels:mkLabels(6,36,12,16), ev:13 }, // spike is a thin sliver near the end
+    "12h":{label:"12 hr",  labels:mkLabels(21,36,48,16), ev:15 } // spike is a tiny blip at the very end
+  };
+  var currentRange = "60m";
+  var growthOn = false;
+  var selId = "dev_err";
+
+  // The metric catalog. Only Device Service error rate is the real lead signal.
+  // Several others move (latency, throughput, gateway) as symptoms; the rest are flat red herrings.
+  var METRICS = [
+    {id:"dev_err",  svc:"Device Service",   metric:"Error rate",             unit:"%",    mode:"ramp", baseline:0.2,  peak:7.4,  growPeak:11.3, seed:1, primary:true},
+    {id:"scans_ok", svc:"Scan pipeline",    metric:"Successful scans / min", unit:"/min", mode:"drop", baseline:1900, peak:1100, growPeak:780,  seed:2},
+    {id:"lock_to",  svc:"Device Service",   metric:"Lock timeouts / min",    unit:"/min", mode:"ramp", baseline:3,    peak:190,  growPeak:320,  seed:3},
+    {id:"gw_err",   svc:"Scan Gateway",     metric:"Error rate",             unit:"%",    mode:"ramp", baseline:0.3,  peak:0.9,  growPeak:1.6,  seed:4},
+    {id:"pkg_err",  svc:"Package Service",  metric:"Error rate",             unit:"%",    mode:"flat", baseline:0.2,  peak:0.2,  seed:5},
+    {id:"man_err",  svc:"Manifest Service", metric:"Error rate",             unit:"%",    mode:"flat", baseline:0.1,  peak:0.1,  seed:6},
+    {id:"lbl_err",  svc:"Label Service",    metric:"Error rate",             unit:"%",    mode:"flat", baseline:0.25, peak:0.25, seed:7},
+    {id:"db_conn",  svc:"Session DB",       metric:"Active connections",     unit:"",     mode:"flat", baseline:140,  peak:140,  seed:8}
+  ];
+  function byId(id){ for(var i=0;i<METRICS.length;i++){ if(METRICS[i].id===id) return METRICS[i]; } }
+  function isAlerting(m){ return m.mode==="drop" || (m.mode==="ramp" && m.peak/m.baseline>=2); }
+  function formatVal(m,v){
+    if(m.unit==="%") return v.toFixed(1)+"%";
+    if(m.unit==="/min") return (v>=1000?(v/1000).toFixed(1)+"k":Math.round(v))+"/min";
+    return Math.round(v)+(m.unit||"");
+  }
+  function fmtAxis(m,v){
+    if(m.unit==="%") return (v>0&&v<1?v.toFixed(1):Math.round(v))+"%";
+    if(m.unit==="/min") return (v>=1000?(v/1000).toFixed(1)+"k":Math.round(v));
+    return Math.round(v)+"";
+  }
+  function genSeries(m, rk){
+    var cfg=RANGES[rk], labels=cfg.labels, ev=cfg.ev, N=labels.length, vals=[];
+    var peak=(growthOn && m.growPeak!=null)?m.growPeak:m.peak;
+    for(var i=0;i<N;i++){
+      var noise=Math.abs(Math.sin(i*1.7+m.seed))*0.06*m.baseline;
+      var base=m.baseline+noise;
+      var v;
+      if(m.mode==="flat"){ v=base; }
+      else {
+        var prog=(N-1-ev)<=0?1:Math.max(0,(i-ev))/(N-1-ev);
+        if(i<ev){ v=base; }
+        else if(m.mode==="ramp"){ v=base+(peak-base)*(0.55+0.45*Math.min(1,prog)); }
+        else { v=base-(base-peak)*(0.55+0.45*Math.min(1,prog)); }
+      }
+      vals.push(v);
+    }
+    return {labels:labels, vals:vals, ev:ev};
+  }
+  function sparkSVG(vals, color){
+    var W=168,H=40,P=3,n=vals.length;
+    var mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals);
+    if(mx-mn<1e-6){ mx=mn+1; }
+    var pts=vals.map(function(v,i){ var x=P+(W-2*P)*(i/(n-1)); var y=H-P-(v-mn)/(mx-mn)*(H-2*P); return x.toFixed(1)+","+y.toFixed(1); }).join(" ");
+    return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="40" preserveAspectRatio="none"><polyline fill="none" stroke="'+color+'" stroke-width="1.7" points="'+pts+'"/></svg>';
+  }
+  function renderSmall(){
+    var html=METRICS.map(function(m){
+      var s=genSeries(m,currentRange);
+      var last=s.vals[s.vals.length-1];
+      var al=isAlerting(m);
+      var badge=al?'<span class="badge2 alerting">alerting</span>':'<span class="badge2 ok">ok</span>';
+      return '<div class="smcard'+(m.id===selId?" sel":"")+'" data-id="'+m.id+'"><div class="sct">'+m.svc+'</div><div class="scm">'+m.metric+'</div>'+sparkSVG(s.vals, al?"#ff8a8a":"#5fa8d8")+'<div class="scv">'+formatVal(m,last)+badge+'</div></div>';
+    }).join("");
+    document.getElementById("smGrid").innerHTML=html;
+    document.querySelectorAll(".smcard").forEach(function(c){ c.onclick=function(){ renderBig(c.dataset.id); renderSmall(); }; });
+  }
+
+  var curSeries=null, curMetric=null;
+  function drawChart(series, m){
+    curSeries=series; curMetric=m;
+    var host=document.getElementById("nrChartHost");
+    var L=48,Rr=860,T=18,B=200,n=series.vals.length;
+    var mx=Math.max.apply(null,series.vals), mn=Math.min.apply(null,series.vals);
+    var yMax, yMin;
+    if(m.mode==="drop"){ yMin=Math.max(0,mn*0.85); yMax=mx*1.05; }
+    else if(m.mode==="flat"){ yMin=0; yMax=Math.max(m.baseline*2.2, mx*1.4); }
+    else { yMin=0; yMax=mx*1.12; }
+    if(yMax-yMin<1e-6) yMax=yMin+1;
+    function X(i){ return L+(Rr-L)*(i/(n-1)); }
+    function Y(v){ return B-((v-yMin)/(yMax-yMin))*(B-T); }
+    series._x=[]; series._y=[];
+    series.vals.forEach(function(v,i){ series._x.push(X(i)); series._y.push(Y(v)); });
+    var poly=series.vals.map(function(v,i){ return X(i)+","+Y(v); }).join(" ");
+    var area=poly+" "+Rr+","+B+" "+L+","+B;
+    var grid="",labels="";
+    for(var g=0;g<=4;g++){ var f=g/4, yy=B-f*(B-T), val=yMin+(yMax-yMin)*f;
+      grid+='<line x1="'+L+'" y1="'+yy+'" x2="'+Rr+'" y2="'+yy+'" stroke="#0f2536"/>';
+      labels+='<text x="4" y="'+(yy+3)+'" fill="#5b819b" font-size="9">'+fmtAxis(m,val)+'</text>';
+    }
+    var ev=series.ev;
+    var xl=""; [0, Math.min(ev,n-1), n-1].forEach(function(i){ xl+='<text x="'+(X(i)-10)+'" y="216" fill="#5b819b" font-size="9">'+series.labels[i]+'</text>'; });
+    var anomalous=(m.mode!=="flat");
+    var color=anomalous?"#ff6b6b":"#5fa8d8";
+    var spike=(anomalous && ev<n)?'<line x1="'+X(ev)+'" y1="'+T+'" x2="'+X(ev)+'" y2="'+B+'" stroke="#f59e0b" stroke-dasharray="4 4"/><text x="'+(X(ev)+5)+'" y="'+(T+12)+'" fill="#f59e0b" font-size="9">~9:14 event</text>':"";
+    host.innerHTML='<svg viewBox="0 0 880 232" width="100%" height="220" preserveAspectRatio="none">'
+      +'<line x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+B+'" stroke="#143047"/><line x1="'+L+'" y1="'+B+'" x2="'+Rr+'" y2="'+B+'" stroke="#143047"/>'
+      +grid+labels+xl+spike
+      +'<polygon fill="'+(anomalous?"rgba(255,107,107,.13)":"rgba(95,168,216,.10)")+'" points="'+area+'"/>'
+      +'<polyline fill="none" stroke="'+color+'" stroke-width="2.4" points="'+poly+'"/>'
+      +'<line id="nrVline" y1="'+T+'" y2="'+B+'" stroke="#7fb0d0" stroke-dasharray="3 3" style="display:none"/>'
+      +'<circle id="nrDot" r="4" fill="#fff" stroke="'+color+'" stroke-width="2" style="display:none"/></svg>';
+    bindHover(host);
+  }
+  function bindHover(host){
+    var svg=host.querySelector("svg"), tip=document.getElementById("nrTip");
+    var dot=host.querySelector("#nrDot"), vline=host.querySelector("#nrVline");
+    svg.addEventListener("mousemove",function(e){
+      var r=svg.getBoundingClientRect(); var vbx=(e.clientX-r.left)/r.width*880;
+      var bi=0,bd=1e9; curSeries._x.forEach(function(x,i){ var d=Math.abs(x-vbx); if(d<bd){bd=d;bi=i;} });
+      dot.setAttribute("cx",curSeries._x[bi]); dot.setAttribute("cy",curSeries._y[bi]); dot.style.display="block";
+      vline.setAttribute("x1",curSeries._x[bi]); vline.setAttribute("x2",curSeries._x[bi]); vline.style.display="block";
+      var wrap=document.querySelector("#view-nr .chartwrap"), wr=wrap.getBoundingClientRect();
+      var px=curSeries._x[bi]/880*r.width, py=curSeries._y[bi]/232*r.height;
+      tip.style.display="block"; tip.style.left=((r.left-wr.left)+px)+"px"; tip.style.top=((r.top-wr.top)+py)+"px";
+      tip.innerHTML=curSeries.labels[bi]+" ET · <b>"+formatVal(curMetric,curSeries.vals[bi])+"</b>";
+    });
+    svg.addEventListener("mouseleave",function(){ tip.style.display="none"; dot.style.display="none"; vline.style.display="none"; });
+  }
+  function renderDeviceDetail(){
+    var brk=[["session_lock_timeout",96,"#ef4444"],["connection_reset",2.4,"#f59e0b"],["upstream_unavailable",1.2,"#f59e0b"],["other",0.4,"#22c55e"]];
+    var bars=brk.map(function(b){ return '<div class="brk"><span class="bk">'+b[0]+'</span><span class="bb"><i style="width:'+b[1]+'%;background:'+b[2]+'"></i></span><span class="bv">'+b[1]+'%</span></div>'; }).join("");
+    var sub=growthOn?"Error rate is STILL climbing after the reset — new sessions lock up faster than they clear.":"Owns device session lifecycle for handheld scanners. Error rate jumped from 0.2% to 7.4% at 9:14 ET.";
+    document.getElementById("svcDetail").innerHTML='<h4>Device Service · error breakdown</h4><div class="ds">'+sub+'</div><div class="cs" style="margin-bottom:6px">Errors by type</div>'+bars+'<button class="nrlink" id="nrToLogs">&#8594; View related logs (session_lock_timeout)</button>';
+    var tl=document.getElementById("nrToLogs"); if(tl) tl.onclick=function(){ show("logs"); applyDeviceTimeoutFilter(); renderLogs(); };
+  }
+  function renderBig(id){
+    selId=id; var m=byId(id); var s=genSeries(m,currentRange);
+    document.getElementById("bigTitle").textContent=m.svc+" — "+m.metric+(m.unit?" ("+m.unit.trim()+")":"");
+    var sub;
+    if(m.primary) sub="Spike begins ~9:14 ET · baseline held all morning before that · <i>hover the line for values</i>";
+    else if(m.mode==="flat") sub="Flat across the window — no anomaly here.";
+    else sub="Moves with the Device Service incident — a symptom, not the root cause · <i>hover for values</i>";
+    document.getElementById("bigSub").innerHTML=sub;
+    drawChart(s,m);
+    if(m.primary){ renderDeviceDetail(); }
+    else { document.getElementById("svcDetail").innerHTML='<h4>'+m.svc+' · '+m.metric+'</h4><div class="ds">'+(m.mode==="flat"?"Healthy in this window. Probably not where the problem is.":"Correlates with the Device Service session lock-ups. Useful corroboration, but Device Service error rate is the lead signal.")+'</div>'; }
+  }
+
+  document.querySelectorAll(".tbtn").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll(".tbtn").forEach(function(x){x.classList.remove("on");});
+      b.classList.add("on");
+      currentRange=b.dataset.range;
+      document.getElementById("nrWindow").textContent="Window: last "+RANGES[currentRange].label;
+      renderSmall(); renderBig(selId);
+    });
+  });
+  renderSmall(); renderBig("dev_err");
+
+  // growth driven by the reset curveball (called from escalateSigma)
+  function nrGrow(){
+    growthOn=true;
+    document.getElementById("kpiErr").textContent="11.3%";
+    document.getElementById("kpiErrD").textContent="▲ still climbing after reset";
+    document.getElementById("kpiAlert").textContent="3";
+    document.getElementById("kpiScans").textContent="0.8k";
+    document.getElementById("kpiLock").textContent="320";
+    renderSmall(); renderBig(selId);
+    for(var i=0;i<46;i++){
+      var min=22+Math.floor(i/7), sec=(i*9)%60, d=devIds[i%devIds.length];
+      LOG.push({tmin:min,ts:"9:"+pad2(min)+":"+pad2(sec),lvl:"ERROR",svc:"device-service",msg:"session_lock_timeout — device session did not release its lock within 30000ms",attrs:{"device.id":d,"facility":"BOS1","session.id":"sess_"+rid(),"error.class":"SessionLockTimeout","lock.wait.ms":30000,"host":"device-svc-"+(i%4+1),"trace.id":rid()+rid()}});
+    }
+    LOG.forEach(function(r,k){r._i=k;});
+    renderLogs();
+  }
+
+  // ---------- sigma (point-and-click workbook) ----------
+  function rid(){ return Math.random().toString(16).slice(2,8); }
+  var FAC = ["BOS1","EWR2","LAX1","ATL1","DEN1"];
+  var bos1Count = 47;     // mutable — the curveball bumps this to 52
+  var sgGrown = false;
+  function facCount(f){ if(f==="BOS1") return bos1Count; return {EWR2:2,LAX1:1,ATL1:0,DEN1:3}[f]||0; }
+  function totalCount(){ var t=0; FAC.forEach(function(f){ t+=facCount(f); }); return t; }
+  // stable-ish session ids so rows don't reshuffle wildly on every render
+  function sessId(f,i){ return "sess_"+f.toLowerCase()+("000"+i).slice(-3)+rid().slice(0,2); }
+
+  function renderSigma(){
+    var f = document.getElementById("sgFac").value;
+    var win = document.getElementById("sgWin").value;
+    var count = f ? facCount(f) : totalCount();
+    document.getElementById("sgCount").textContent = count;
+    document.getElementById("sgCountLab").textContent = "Stuck sessions · " + (f || "all facilities");
+    var note = document.getElementById("sgNote");
+    var tr = document.getElementById("sgTrend");
+    if(!f){
+      note.textContent = "Showing all facilities ("+count+" stuck total). Set the Facility filter to investigate a specific site.";
+      tr.style.display = "none";
+    } else if(f==="BOS1"){
+      note.textContent = sgGrown
+        ? "Count is rising AFTER the reset — new sessions are getting stuck faster than they're cleared."
+        : "Matches the ops report — all scanners in the affected zone at BOS1 are blocked.";
+      tr.style.display = "inline-block";
+      if(sgGrown){ tr.className="trend up"; tr.textContent="▲ +5 in 2 min"; }
+      else { tr.className="trend flat"; tr.textContent="stable"; }
+    } else {
+      note.textContent = f+" looks normal — only "+count+" stuck session"+(count===1?"":"s")+" here.";
+      tr.style.display = "none";
+    }
+    // table
+    var rows="", shown=0, list = f ? [f] : FAC;
+    list.forEach(function(fac){
+      var c=facCount(fac);
+      for(var i=0;i<c && shown<60;i++,shown++){
+        var isNew = (fac==="BOS1" && sgGrown && i>=47);
+        rows += '<tr'+(isNew?' class="newrow"':'')+'><td>'+sessId(fac,i)+'</td><td>'+devIds[i%devIds.length]+'</td><td>'+fac+'</td><td>'+assoc[i%assoc.length]+'</td><td><span class="tag">stuck</span></td><td>9:'+pad2(13+(i%6))+' AM'+(isNew?' ← new':'')+'</td></tr>';
+      }
+    });
+    if(shown===0) rows='<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:18px;font-family:var(--sans)">No stuck sessions match this filter.</td></tr>';
+    document.getElementById("sgBody").innerHTML = rows;
+  }
+  document.getElementById("sgFac").addEventListener("change", renderSigma);
+  document.getElementById("sgWin").addEventListener("change", renderSigma);
+  renderSigma();
+
+  function escalateSigma(){
+    state = "growing";
+    sgGrown = true;
+    bos1Count = 52;
+    // make sure the candidate lands on the BOS1 view when they re-check
+    document.getElementById("sgFac").value = "BOS1";
+    renderSigma();
+    nrGrow();
+    document.getElementById("statePill").textContent = "Status: reset not holding";
+    document.getElementById("statePill").style.color = "#ff8a8a";
+  }
+
+  // ---------- postman (functional request builder) ----------
+  var pmFired = false;
+  function kvRow(k,v){ return '<div class="kvrow"><input class="k" placeholder="key" value="'+(k||"")+'" spellcheck="false"><input class="v" placeholder="value" value="'+(v||"")+'" spellcheck="false"><button class="rm" title="remove field">×</button></div>'; }
+  function bindRm(){ document.querySelectorAll("#pmKv .rm").forEach(function(b){ b.onclick=function(){ b.parentNode.remove(); }; }); }
+  function pmInitKv(){ document.getElementById("pmKv").innerHTML = kvRow("","")+kvRow("",""); bindRm(); }
+  document.getElementById("pmAddField").addEventListener("click", function(){ document.getElementById("pmKv").insertAdjacentHTML("beforeend", kvRow("","")); bindRm(); });
+  pmInitKv();
+
+  var bodyMode = "raw";
+  document.querySelectorAll(".bmbtn").forEach(function(b){
+    b.addEventListener("click", function(){
+      bodyMode = b.dataset.mode;
+      document.querySelectorAll(".bmbtn").forEach(function(x){ x.classList.toggle("on", x===b); });
+      document.getElementById("pmRaw").style.display = bodyMode==="raw" ? "block" : "none";
+      document.getElementById("pmFormWrap").style.display = bodyMode==="form" ? "block" : "none";
+    });
+  });
+
+  // returns {obj:{...}} or {error:"invalid_json"}
+  function pmReadBody(){
+    if(bodyMode==="raw"){
+      var t=(document.getElementById("pmRaw").value||"").trim();
+      if(!t) return {obj:{}};
+      try{ var parsed=JSON.parse(t); return {obj:(parsed&&typeof parsed==="object")?parsed:{}}; }
+      catch(e){ return {error:"invalid_json"}; }
+    }
+    var o={}; document.querySelectorAll("#pmKv .kvrow").forEach(function(r){ var k=r.querySelector(".k").value.trim(); var v=r.querySelector(".v").value.trim(); if(k) o[k]=v; }); return {obj:o};
+  }
+  function pmShow(status, cls, ms, json){
+    document.getElementById("pmRespMeta").style.display="flex";
+    var st=document.getElementById("pmStatus"); st.textContent=status; st.className=cls;
+    document.getElementById("pmTime").textContent=ms+" ms";
+    var resp=document.getElementById("pmResp");
+    resp.textContent=json;
+    try{ resp.scrollIntoView({block:"nearest"}); }catch(e){}
+  }
+  document.getElementById("pmSend").addEventListener("click", function(){
+    var method=document.getElementById("pmMethod").value;
+    var url=document.getElementById("pmUrl").value.trim();
+    var br=pmReadBody();
+    var ms=88+Math.floor(Math.random()*90);
+    // 1) reset changes state — must be POST (the runbook says GET; that's the planted bug)
+    if(method!=="POST"){
+      pmShow("405 Method Not Allowed","status-err",ms,
+'{\n  "error": "method_not_allowed",\n  "message": "'+method+' is not supported on this endpoint. Resetting a session changes state — use POST.",\n  "allow": ["POST"]\n}');
+      return;
+    }
+    // 2) path must target a real session id (not the {id} placeholder)
+    var m=url.match(/\/sessions\/([^\/]+)\/reset/);
+    if(!m || m[1]==="{id}" || m[1]===""){
+      pmShow("400 Bad Request","status-err",ms,
+'{\n  "error": "missing_session_id",\n  "message": "No session id in the path. Replace {id} with the id of the stuck session (copy one from the Sigma table)."\n}');
+      return;
+    }
+    // 3) body must be valid JSON
+    if(br.error==="invalid_json"){
+      pmShow("400 Bad Request","status-err",ms,
+'{\n  "error": "invalid_json",\n  "message": "Request body could not be parsed as JSON. Check for missing quotes, commas, or braces."\n}');
+      return;
+    }
+    var body=br.obj;
+    // 4) required body fields
+    if(!body.facility){ pmShow("400 Bad Request","status-err",ms,'{\n  "error": "missing_field",\n  "message": "Required field \'facility\' is missing from the request body."\n}'); return; }
+    if(!body.reason){ pmShow("400 Bad Request","status-err",ms,'{\n  "error": "missing_field",\n  "message": "Required field \'reason\' is missing from the request body."\n}'); return; }
+    // success
+    pmShow("200 OK","status-ok",ms,
+'{\n  "id": "'+m[1]+'",\n  "status": "reset",\n  "previous_state": "stuck",\n  "facility": "'+body.facility+'",\n  "released_at": "2026-06-02T13:'+pad2(15+Math.floor(Math.random()*6))+":"+pad2(Math.floor(Math.random()*60))+'Z"\n}');
+    // first correct reset triggers the curveball (new sessions keep appearing)
+    if(!pmFired){
+      pmFired=true;
+      document.querySelector('.navitem[data-view="sg"]').style.color="#ff8a8a";
+      setTimeout(function(){ escalateSigma(); }, 2200);
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
