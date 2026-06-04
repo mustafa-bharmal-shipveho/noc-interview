@@ -95,6 +95,15 @@
   .doc ol{line-height:1.9;font-size:14px;color:#3c4043;padding-left:22px}
   .doc code{background:#f1f3f4;border:1px solid #e0e0e0;border-radius:4px;padding:1px 5px;font-family:var(--mono);font-size:12.5px;color:#b00020}
   .doc .callout{background:#fef7e0;border:1px solid #fde293;border-radius:6px;padding:10px 14px;font-size:13px;color:#5f4b14;margin:14px 0}
+  .rblist{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .rbitem{display:block;text-decoration:none;border:1px solid #e0e0e0;border-radius:8px;padding:13px 16px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+  .rbitem:hover{border-color:#1a73e8;box-shadow:0 1px 4px rgba(26,115,232,.15)}
+  .rbitem .rt{font-size:14px;font-weight:600;color:#1a73e8}
+  .rbitem .rw{font-size:12.5px;color:#5f6368;margin-top:3px;line-height:1.5}
+  .rbitem .rtag{display:inline-block;font-size:10px;color:#80868b;border:1px solid #e0e0e0;border-radius:4px;padding:1px 6px;margin-top:7px}
+  .rbback{display:inline-block;color:#1a73e8;text-decoration:none;font-size:13px;cursor:pointer;margin-bottom:14px}
+  .rbback:hover{text-decoration:underline}
+  .rbwrap.hide{display:none}
 
   /* ===== Sigma ===== */
   .sg{background:#f6f7f9;color:#1f2430;min-height:100%}
@@ -355,17 +364,19 @@
 
     <!-- ===== RUNBOOK ===== -->
     <div class="view rb hide" id="view-rb">
-      <div class="doc">
-        <h1>Stuck Device Sessions: Investigation Runbook</h1>
-        <div class="meta">Owner: NOC Engineering · Last updated: 3 weeks ago · Severity: SEV-3 default</div>
-        <p>Use this runbook when associates at a facility report that scans are failing, freezing, or packages aren't registering.</p>
-        <h3>Step 1 — Check New Relic Logs</h3>
-        <p>Open New Relic Logs and narrow down to the affected service to find the error that's firing.</p>
-        <h3>Step 2 — Quantify in Sigma</h3>
-        <p>Open the <b>Stuck Device Sessions by Facility</b> workbook in Sigma and filter to the affected facility to see how many sessions are stuck.</p>
-        <h3>Step 3 — Reset the stuck sessions</h3>
-        <p>Reset each stuck session via the reset endpoint in Postman (NOC workspace): <code>GET /sessions/{id}/reset</code>. Replace <code>{id}</code> with the session's id from the Sigma table, and send a request body containing the <code>facility</code> and a <code>reason</code>. A <code>200</code> confirms the session was released and associates can re-scan.</p>
-        <div class="callout">This runbook covers clearing stuck sessions only — not root-cause fixes.</div>
+      <div class="rbwrap" id="rbIndex">
+        <div class="doc">
+          <h1>NOC Runbook Library</h1>
+          <div class="meta">Owner: NOC Engineering · Facility incident playbooks</div>
+          <p>Pick the runbook that best matches the symptoms you're seeing. Read the "When to use" line before you commit to one.</p>
+          <div class="rblist" id="rbList"></div>
+        </div>
+      </div>
+      <div class="rbwrap hide" id="rbDoc">
+        <div class="doc">
+          <a class="rbback" id="rbBack">&#8592; All runbooks</a>
+          <div id="rbContent"></div>
+        </div>
       </div>
     </div>
 
@@ -466,6 +477,74 @@
     mins++; var h=9, m=mins; if(m>=60){h+=Math.floor(m/60);m=m%60;}
     document.getElementById("clock").textContent = h+":"+(m<10?"0"+m:m)+" AM ET";
   }, 30000);
+
+  // ---------- runbook library ----------
+  var RUNBOOKS = {
+    hardware: {
+      title:"Scanner Hardware & Battery Troubleshooting", tag:"Hardware",
+      meta:"Owner: Field Ops · Updated 6 weeks ago",
+      when:"A single scanner won't power on, won't hold a charge, has a cracked screen, or one specific device is misbehaving.",
+      html:'<h3>Step 1 — Inspect the device</h3><p>Check the battery level and charge contacts. Swap in a charged battery and power-cycle the unit.</p>'
+        +'<h3>Step 2 — Re-pair / factory reset</h3><p>If it still fails, factory-reset the scanner and re-pair it to the facility network.</p>'
+        +'<div class="callout">If <i>multiple</i> devices are failing the same way, this is almost certainly not a hardware fault — use a different runbook.</div>'
+    },
+    wms: {
+      title:"WMS / Manifest Sync Failures", tag:"Warehouse Systems",
+      meta:"Owner: WMS Team · Updated 2 months ago",
+      when:"Packages missing from the manifest, package counts mismatched, or the manifest won't load. Usually involves package-service or manifest-service.",
+      html:'<h3>Step 1 — Confirm the affected service</h3><p>Check package-service / manifest-service health in New Relic before acting.</p>'
+        +'<h3>Step 2 — Re-trigger sync</h3><p>Re-run the manifest sync job for the facility and reconcile the counts.</p>'
+    },
+    stuck: {
+      title:"Stuck Device Sessions: Investigation Runbook", tag:"Device Service",
+      meta:"Owner: NOC Engineering · Updated 3 weeks ago",
+      when:"Scans failing, freezing, or packages not registering at a facility, with device-service throwing session lock / timeout errors.",
+      html:'<h3>Step 1 — Check New Relic Logs</h3><p>Open New Relic Logs and narrow down to the affected service to find the error that’s firing.</p>'
+        +'<h3>Step 2 — Quantify in Sigma</h3><p>Open the <b>Stuck Device Sessions by Facility</b> workbook in Sigma and filter to the affected facility to see how many sessions are stuck.</p>'
+        +'<h3>Step 3 — Reset the stuck sessions</h3><p>Reset each stuck session via the reset endpoint in Postman (NOC workspace): <code>GET /sessions/{id}/reset</code>. Replace <code>{id}</code> with the session’s id from the Sigma table, and send a request body containing the <code>facility</code> and a <code>reason</code>. A <code>200</code> confirms the session was released and associates can re-scan.</p>'
+        +'<div class="callout">This runbook covers clearing stuck sessions only — not root-cause fixes.</div>'
+    },
+    network: {
+      title:"Facility Network & Wi-Fi Connectivity", tag:"Network",
+      meta:"Owner: NetOps · Updated 5 weeks ago",
+      when:"Devices can't connect at all, Wi-Fi dropping across the floor, or many services timing out at once facility-wide.",
+      html:'<h3>Step 1 — Check the facility uplink</h3><p>Verify access-point status and the site VPN tunnel in the network dashboard.</p>'
+        +'<h3>Step 2 — Escalate to NetOps</h3><p>If the uplink is down, this is a NetOps incident.</p>'
+        +'<div class="callout">If only one backend service is erroring (and others are healthy), the facility network is probably fine.</div>'
+    },
+    printer: {
+      title:"Label Printer & Jam Recovery", tag:"Hardware",
+      meta:"Owner: Field Ops · Updated 4 months ago",
+      when:"Shipping labels not printing, printer jams, or misaligned / blank labels.",
+      html:'<h3>Step 1 — Clear the jam</h3><p>Open the printer, clear any jammed stock, and reload the label roll.</p>'
+        +'<h3>Step 2 — Reprint</h3><p>Re-send the last print job from the workstation.</p>'
+    },
+    carrier: {
+      title:"Carrier API Outage", tag:"Integrations",
+      meta:"Owner: Integrations · Updated 1 month ago",
+      when:"Label generation failing with carrier errors, or tracking not updating, due to carrier API timeouts.",
+      html:'<h3>Step 1 — Check carrier status</h3><p>Confirm the carrier status page and our integration health dashboard.</p>'
+        +'<h3>Step 2 — Fail over</h3><p>If the carrier is down, switch affected volume to the backup carrier per the integrations policy.</p>'
+    }
+  };
+  var RB_ORDER = ["hardware","wms","stuck","network","printer","carrier"];
+  function renderRbList(){
+    document.getElementById("rbList").innerHTML = RB_ORDER.map(function(id){ var r=RUNBOOKS[id];
+      return '<a class="rbitem" data-rb="'+id+'"><div class="rt">'+r.title+'</div><div class="rw"><b>When to use:</b> '+r.when+'</div><div class="rtag">'+r.tag+'</div></a>';
+    }).join("");
+    document.querySelectorAll("#rbList .rbitem").forEach(function(a){ a.onclick=function(){ openRb(a.dataset.rb); }; });
+  }
+  function openRb(id){ var r=RUNBOOKS[id]; if(!r) return;
+    document.getElementById("rbContent").innerHTML = '<h1>'+r.title+'</h1><div class="meta">'+r.meta+'</div><p><b>When to use:</b> '+r.when+'</p>'+r.html;
+    document.getElementById("rbIndex").classList.add("hide");
+    document.getElementById("rbDoc").classList.remove("hide");
+    document.getElementById("view-rb").scrollTop=0;
+  }
+  document.getElementById("rbBack").addEventListener("click", function(){
+    document.getElementById("rbDoc").classList.add("hide");
+    document.getElementById("rbIndex").classList.remove("hide");
+  });
+  renderRbList();
 
   // ---------- shared ids ----------
   var devIds = ["d_BOS1_0471","d_BOS1_0218","d_BOS1_0392","d_BOS1_0156","d_BOS1_0503","d_BOS1_0088"];
