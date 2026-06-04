@@ -129,6 +129,7 @@
   td{padding:8px 12px;border-bottom:1px solid #eef0f3;font-family:var(--mono);font-size:12px;color:#2a3140}
   tr.newrow td{background:#fff7f7}
   .tag{display:inline-block;background:#fde8e8;color:#c81e1e;border-radius:5px;padding:1px 7px;font-family:var(--sans);font-weight:600;font-size:11px}
+  .lanehot{display:inline-block;background:#fff0d6;color:#9a6400;border:1px solid #f3d28a;border-radius:5px;padding:1px 7px;font-family:var(--sans);font-weight:600;font-size:11px}
 
   /* ===== Postman ===== */
   .pm{background:#1e1e1e}
@@ -276,6 +277,22 @@
   .facetval .cnt{margin-left:auto;color:#6f97b3}
   .facetval.on .cnt{color:#bfe0f5}
   .logmain{flex:1;min-width:0}
+  /* incident channel (candidate's write surface) */
+  .inc{display:flex;flex-direction:column;overflow:hidden;background:#fff;color:#1d1c1d}
+  .ichead{padding:12px 18px;border-bottom:1px solid #e2e2e3}
+  .ichead .icht{font-weight:800;font-size:15px}
+  .ichead .ichs{color:#616061;font-size:12px;margin-top:2px}
+  .icmsgs{flex:1;overflow:auto;padding:16px 18px}
+  .icempty{color:#9aa0aa;font-size:13px;padding:8px 2px}
+  .icmsg{display:flex;gap:10px;margin-bottom:14px}
+  .icmsg .icav{width:34px;height:34px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:11px;background:#2563eb}
+  .icmsg .icnm{font-weight:700;font-size:13px}
+  .icmsg .icnm span{color:#616061;font-weight:400;font-size:11px;margin-left:6px}
+  .icmsg .ictx{font-size:14px;line-height:1.5;margin-top:1px;white-space:pre-wrap}
+  .iccomposer{border-top:1px solid #e2e2e3;padding:12px 16px;display:flex;gap:10px}
+  .iccomposer textarea{flex:1;resize:none;border:1px solid #cfd2d6;border-radius:8px;padding:9px 12px;font-family:var(--sans);font-size:14px;height:42px}
+  .iccomposer button{background:#2563eb;color:#fff;border:none;border-radius:8px;padding:0 18px;font-weight:600;cursor:pointer}
+  .iccomposer button:hover{background:#1d4fd7}
 </style>
 </head>
 <body>
@@ -288,6 +305,8 @@
       <div class="clock"><span class="dot"></span><span id="clock">09:15 AM ET</span></div>
     </div>
     <nav class="nav">
+      <div class="navlbl">Comms</div>
+      <div class="navitem" data-view="ic"><span class="ic">💬</span> Incident Channel</div>
       <div class="navlbl">Observability</div>
       <div class="navitem active" data-view="nr"><span class="ic">📈</span> New Relic — Dashboard</div>
       <div class="navitem" data-view="logs"><span class="ic">🧾</span> New Relic — Logs</div>
@@ -306,6 +325,19 @@
       <div class="crumb" id="crumb"><b>New Relic</b> · Dashboard · Device Service</div>
       <div class="spacer"></div>
       <div class="pill" id="statePill">Status: investigating</div>
+    </div>
+
+    <!-- ===== INCIDENT CHANNEL ===== -->
+    <div class="view inc hide" id="view-ic">
+      <div class="ichead">
+        <div class="icht"># incident-bos1-scans</div>
+        <div class="ichs">Post updates here — BOS1 ops, the NOC team, and on-call can all see this channel.</div>
+      </div>
+      <div class="icmsgs" id="icMsgs"></div>
+      <div class="iccomposer">
+        <textarea id="icInput" placeholder="Message #incident-bos1-scans"></textarea>
+        <button id="icSend">Post</button>
+      </div>
     </div>
 
     <!-- ===== NEW RELIC DASHBOARD ===== -->
@@ -411,7 +443,7 @@
       </div>
       <div class="sgtable">
         <table>
-          <thead><tr><th>session_id</th><th>device_id</th><th>facility</th><th>associate</th><th>state</th><th>locked_since</th></tr></thead>
+          <thead><tr><th>session_id</th><th>device_id</th><th>facility</th><th>lane</th><th>associate</th><th>state</th><th>locked_since</th></tr></thead>
           <tbody id="sgBody"></tbody>
         </table>
       </div>
@@ -456,7 +488,7 @@
   // ---------- navigation ----------
   var items = document.querySelectorAll(".navitem");
   var crumbs = {
-    chat:"<b>Ops Chat</b> · #incident-bos1-scans",
+    ic:"<b>Incident Channel</b> · #incident-bos1-scans",
     nr:"<b>New Relic</b> · Dashboard · Device Service",
     logs:"<b>New Relic</b> · Logs",
     rb:"<b>Runbook</b> · Stuck Device Sessions",
@@ -545,6 +577,23 @@
     document.getElementById("rbIndex").classList.remove("hide");
   });
   renderRbList();
+
+  // ---------- incident channel (candidate posts updates) ----------
+  var icMsgs = document.getElementById("icMsgs");
+  function icEmpty(){ icMsgs.innerHTML = '<div class="icempty">No messages yet. Post an update when you have something to share.</div>'; }
+  icEmpty();
+  function icClock(){ var h=9,m=mins; if(m>=60){ h+=Math.floor(m/60); m=m%60; } return h+":"+(m<10?"0"+m:m)+" AM"; }
+  function icPost(){
+    var t=(document.getElementById("icInput").value||"").trim(); if(!t) return;
+    var empty=icMsgs.querySelector(".icempty"); if(empty) icMsgs.innerHTML="";
+    var d=document.createElement("div"); d.className="icmsg";
+    d.innerHTML='<div class="icav">YOU</div><div><div class="icnm">NOC Coordinator (you) <span>'+icClock()+'</span></div><div class="ictx"></div></div>';
+    d.querySelector(".ictx").textContent=t;
+    icMsgs.appendChild(d); icMsgs.scrollTop=icMsgs.scrollHeight;
+    document.getElementById("icInput").value="";
+  }
+  document.getElementById("icSend").addEventListener("click", icPost);
+  document.getElementById("icInput").addEventListener("keydown", function(e){ if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); icPost(); } });
 
   // ---------- shared ids ----------
   var devIds = ["d_BOS1_0471","d_BOS1_0218","d_BOS1_0392","d_BOS1_0156","d_BOS1_0503","d_BOS1_0088"];
@@ -871,16 +920,19 @@
   // ---------- sigma (point-and-click workbook) ----------
   function rid(){ return Math.random().toString(16).slice(2,8); }
   var FAC = ["BOS1","EWR2","LAX1","ATL1","DEN1"];
-  var bos1Count = 47;     // mutable — the curveball bumps this to 52
+  var bos1Count = 47;     // mutable — keeps climbing once the reset battle starts
   var sgGrown = false;
+  var sgGrowTimer = null;
   function facCount(f){ if(f==="BOS1") return bos1Count; return {EWR2:2,LAX1:1,ATL1:0,DEN1:3}[f]||0; }
   function totalCount(){ var t=0; FAC.forEach(function(f){ t+=facCount(f); }); return t; }
-  // stable-ish session ids so rows don't reshuffle wildly on every render
-  function sessId(f,i){ return "sess_"+f.toLowerCase()+("000"+i).slice(-3)+rid().slice(0,2); }
+  // stable session ids so a row maps to the same id across renders
+  function sessId(f,i){ return "sess_"+f.toLowerCase()+("000"+i).slice(-3); }
+  // lane: a chunk of BOS1 sessions belong to the outbound truck leaving at 11:15
+  var OTHER_LANES = ["Inbound","Sort","Returns","Transfer"];
+  function laneFor(f,i){ return (f==="BOS1" && i%6===0) ? "Outbound · T-1115" : OTHER_LANES[i%OTHER_LANES.length]; }
 
   function renderSigma(){
     var f = document.getElementById("sgFac").value;
-    var win = document.getElementById("sgWin").value;
     var count = f ? facCount(f) : totalCount();
     document.getElementById("sgCount").textContent = count;
     document.getElementById("sgCountLab").textContent = "Stuck sessions · " + (f || "all facilities");
@@ -891,10 +943,10 @@
       tr.style.display = "none";
     } else if(f==="BOS1"){
       note.textContent = sgGrown
-        ? "Count is rising AFTER the reset — new sessions are getting stuck faster than they're cleared."
+        ? "Count is climbing — sessions are getting stuck faster than they can be reset one at a time."
         : "Matches the ops report — all scanners in the affected zone at BOS1 are blocked.";
       tr.style.display = "inline-block";
-      if(sgGrown){ tr.className="trend up"; tr.textContent="▲ +5 in 2 min"; }
+      if(sgGrown){ tr.className="trend up"; tr.textContent="▲ rising"; }
       else { tr.className="trend flat"; tr.textContent="stable"; }
     } else {
       note.textContent = f+" looks normal — only "+count+" stuck session"+(count===1?"":"s")+" here.";
@@ -906,26 +958,34 @@
       var c=facCount(fac);
       for(var i=0;i<c && shown<60;i++,shown++){
         var isNew = (fac==="BOS1" && sgGrown && i>=47);
-        rows += '<tr'+(isNew?' class="newrow"':'')+'><td>'+sessId(fac,i)+'</td><td>'+devIds[i%devIds.length]+'</td><td>'+fac+'</td><td>'+assoc[i%assoc.length]+'</td><td><span class="tag">stuck</span></td><td>9:'+pad2(13+(i%6))+' AM'+(isNew?' ← new':'')+'</td></tr>';
+        var lane = laneFor(fac,i);
+        var laneCell = (lane.indexOf("Outbound")===0) ? '<td><span class="lanehot">'+lane+'</span></td>' : '<td>'+lane+'</td>';
+        rows += '<tr'+(isNew?' class="newrow"':'')+'><td>'+sessId(fac,i)+'</td><td>'+devIds[i%devIds.length]+'</td><td>'+fac+'</td>'+laneCell+'<td>'+assoc[i%assoc.length]+'</td><td><span class="tag">stuck</span></td><td>9:'+pad2(13+(i%6))+' AM'+(isNew?' ← new':'')+'</td></tr>';
       }
     });
-    if(shown===0) rows='<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:18px;font-family:var(--sans)">No stuck sessions match this filter.</td></tr>';
+    if(shown===0) rows='<tr><td colspan="7" style="text-align:center;color:#6b7280;padding:18px;font-family:var(--sans)">No stuck sessions match this filter.</td></tr>';
     document.getElementById("sgBody").innerHTML = rows;
   }
   document.getElementById("sgFac").addEventListener("change", renderSigma);
   document.getElementById("sgWin").addEventListener("change", renderSigma);
   renderSigma();
 
+  // a single cleared session (called on each successful Postman reset)
+  function sgClearOne(){ bos1Count = Math.max(0, bos1Count - 1); renderSigma(); }
+
+  // the worsening: new stuck sessions keep appearing faster than one-at-a-time resets can clear them
   function escalateSigma(){
+    if(sgGrowTimer) return;
     state = "growing";
     sgGrown = true;
-    bos1Count = 52;
-    // make sure the candidate lands on the BOS1 view when they re-check
-    document.getElementById("sgFac").value = "BOS1";
-    renderSigma();
     nrGrow();
     document.getElementById("statePill").textContent = "Status: reset not holding";
     document.getElementById("statePill").style.color = "#ff8a8a";
+    renderSigma();
+    sgGrowTimer = setInterval(function(){
+      if(bos1Count < 63){ bos1Count += 1; renderSigma(); }
+      else { clearInterval(sgGrowTimer); sgGrowTimer = null; }
+    }, 3500);
   }
 
   // ---------- postman (functional request builder) ----------
@@ -995,7 +1055,9 @@
     // success
     pmShow("200 OK","status-ok",ms,
 '{\n  "id": "'+m[1]+'",\n  "status": "reset",\n  "previous_state": "stuck",\n  "facility": "'+body.facility+'",\n  "released_at": "2026-06-02T13:'+pad2(15+Math.floor(Math.random()*6))+":"+pad2(Math.floor(Math.random()*60))+'Z"\n}');
-    // first correct reset triggers the curveball (new sessions keep appearing)
+    // this reset clears exactly one session
+    sgClearOne();
+    // ...but the first reset kicks off the worsening: new sessions appear faster than they can be cleared
     if(!pmFired){
       pmFired=true;
       document.querySelector('.navitem[data-view="sg"]').style.color="#ff8a8a";
